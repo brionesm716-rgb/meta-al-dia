@@ -5,7 +5,7 @@ Mini app web creada con IA para la Clase 7 (Mini apps y webs con IA) del curso *
 - **Enlace público:** _pega aquí tu enlace de Vercel_ (ej. `https://meta-al-dia.vercel.app`)
 - **Archivo principal:** `index.html` (todo en un solo archivo, sin instalar nada)
 
-![Captura de la app](capturas/captura-escritorio.png)
+![Captura de la app](captura-escritorio.png)
 
 ---
 
@@ -49,7 +49,7 @@ RESTRICCIONES: todo en un solo archivo index.html, sin instalar nada; sin contra
 
 ## 4. Mejora realizada tras la primera prueba
 
-**Primera versión** (`version-1/index.html`): una calculadora con un solo total (cuota, venta y días) y un botón "Calcular".
+**Primera versión** (`version-1.html`): una calculadora con un solo total (cuota, venta y días) y un botón "Calcular".
 
 **Pruebas hechas** (prompt 6.1 del cuadernillo: casos normales, campos vacíos, valores extremos):
 
@@ -67,7 +67,7 @@ RESTRICCIONES: todo en un solo archivo index.html, sin instalar nada; sin contra
 
 **Cómo cambió la app (v2):** ahora valida cada campo y marca en rojo el dato que falla, muestra "Cuota cumplida" o "Mes cerrado" en vez de números sin sentido, compara el avance con el ritmo esperado (barra con marca roja), desglosa por grupo de clientes y agrega un semáforo. Si un grupo tiene un dato inválido, el total no se calcula para no engañar.
 
-![Error en la primera versión](capturas/prueba-v1-error.png)
+![Error en la primera versión](prueba-v1-error.png)
 
 ## 5. Cómo usarla
 
@@ -82,15 +82,12 @@ RESTRICCIONES: todo en un solo archivo index.html, sin instalar nada; sin contra
 - No pide ni procesa pagos.
 - Los datos que escribe el usuario solo se recuerdan en su propio navegador y no se envían a ningún lado.
 
-## Estructura de la carpeta
+## Archivos del repositorio
 
-```
-meta-al-dia/
-├── index.html            ← app final (v2), la que publica Vercel
-├── README.md             ← este documento (entregable)
-├── version-1/index.html  ← primera versión, antes de la mejora
-└── capturas/
-    ├── captura-escritorio.png
-    ├── captura-celular.png
-    └── prueba-v1-error.png
-```
+| Archivo | Qué es |
+|---|---|
+| `index.html` | App final (v2), la que publica Vercel |
+| `version-1.html` | Primera versión, antes de la mejora |
+| `README.md` | Este documento (entregable) |
+| `captura-escritorio.png` / `captura-celular.png` | Capturas de la app |
+| `prueba-v1-error.png` | Error encontrado en la primera prueba |
