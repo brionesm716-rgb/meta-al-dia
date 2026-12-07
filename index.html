@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Meta al Día v1</title>
+<style>body{font-family:system-ui,sans-serif;max-width:520px;margin:40px auto;padding:0 16px}label{display:block;margin-top:12px}input{width:100%;padding:10px;font-size:16px}button{margin-top:16px;padding:12px 20px;font-size:16px;background:#c8371e;color:#fff;border:0;border-radius:6px}#res{margin-top:20px;font-size:18px}</style></head>
+<body><h1>Meta al Día</h1><p>Calcula el avance de tu cuota del mes.</p>
+<label>Cuota del mes (TN)<input id="cuota" type="number"></label>
+<label>Venta acumulada (TN)<input id="venta" type="number"></label>
+<label>Días hábiles del mes<input id="dt" type="number"></label>
+<label>Días hábiles transcurridos<input id="dh" type="number"></label>
+<button id="calc">Calcular</button><div id="res"></div>
+<script>
+document.getElementById('calc').onclick=function(){
+ var c=parseFloat(cuota.value),v=parseFloat(venta.value),t=parseFloat(dt.value),h=parseFloat(dh.value);
+ var av=v/c*100, proy=v/h*t, falta=(c-v)/(t-h);
+ res.innerHTML='Avance: '+av.toFixed(1)+'%<br>Proyección al cierre: '+proy.toFixed(1)+' TN<br>Necesitas vender: '+falta.toFixed(1)+' TN por día';
+};
+</script></body></html>
