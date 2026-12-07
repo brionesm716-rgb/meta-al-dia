@@ -1,17 +1,215 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Meta al Día v1</title>
-<style>body{font-family:system-ui,sans-serif;max-width:520px;margin:40px auto;padding:0 16px}label{display:block;margin-top:12px}input{width:100%;padding:10px;font-size:16px}button{margin-top:16px;padding:12px 20px;font-size:16px;background:#c8371e;color:#fff;border:0;border-radius:6px}#res{margin-top:20px;font-size:18px}</style></head>
-<body><h1>Meta al Día</h1><p>Calcula el avance de tu cuota del mes.</p>
-<label>Cuota del mes (TN)<input id="cuota" type="number"></label>
-<label>Venta acumulada (TN)<input id="venta" type="number"></label>
-<label>Días hábiles del mes<input id="dt" type="number"></label>
-<label>Días hábiles transcurridos<input id="dh" type="number"></label>
-<button id="calc">Calcular</button><div id="res"></div>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Meta al Día</title>
+<meta name="claude:search" content="Simulador de avance de cuota de ventas para un canal mayorista. El usuario ingresa días hábiles, cuota y venta acumulada por grupo de clientes y ve el avance, la proyección al cierre, cuánto vender por día y un semáforo. Estilo de tablero de planeamiento comercial, tabla con reglas y un gran porcentaje de avance.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: oficina comercial, directo, sin adornos
+   IDEA: la hoja de seguimiento de cuota que el jefe de ventas revisa cada mañana
+   PICTURE: gran % de avance con barra y marca del ritmo esperado, sobre tabla por grupo
+   COLOUR and TYPE: piedra, negro, ladrillo; semáforo solo para estados. Schibsted Grotesk
+   LAYOUT: entradas a la izquierda, resultado grande a la derecha; tabla debajo; apilado en celular */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141210,#eeeae4);--mut:light-dark(#5d5852,#a7a099);--pan:light-dark(#fff,#221f1c);--rule:light-dark(#cfcac3,#3a3631);--brick:light-dark(#c8371e,#ef6a4f);--ok:light-dark(#2d7a4b,#5fc488);--warn:light-dark(#b7791f,#e7b04f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+h1,h2{line-height:1.05;text-wrap:balance;margin:0}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+input,button{font:inherit;font-size:16px}
+:focus-visible{outline:3px solid var(--brick);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{border-bottom:3px solid var(--ink);padding-bottom:16px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+.top h1{font-size:clamp(32px,5vw,48px);font-weight:800}
+.top p{margin:6px 0 0;color:var(--mut);max-width:60ch}
+.acts{display:flex;gap:10px;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 18px;border-radius:6px;border:2px solid var(--ink);background:transparent;color:var(--ink);font-weight:600;cursor:pointer}
+.btn.pri{background:var(--brick);border-color:var(--brick);color:#fff}
+.tag{font-size:13px;color:var(--mut);margin-top:10px}
+</style>
+<header class="band" style="padding-bottom:0"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Meta al Día</h1>
+      <p>¿Llegas a la cuota del mes? Ingresa tu avance por grupo de clientes y ve la proyección al cierre y cuánto te falta vender por día.</p>
+    </div>
+    <div class="acts">
+      <button class="btn pri" id="demo" type="button">Cargar ejemplo</button>
+      <button class="btn" id="clear" type="button">Limpiar</button>
+    </div>
+  </div>
+  <div class="tag">Los valores de ejemplo son ficticios. La app no guarda ni envía datos: todo se calcula en tu navegador.</div>
+</div></header>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px;align-items:stretch}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.pan{background:var(--pan);border:1px solid var(--rule);border-radius:10px;padding:clamp(18px,2.5vw,28px)}
+.pan h2{font-size:20px;margin-bottom:14px}
+.f{display:block;margin-bottom:14px}
+.f span{display:block;font-weight:600;font-size:15px;margin-bottom:4px}
+.f input{width:100%;min-height:44px;padding:8px 12px;border:1.5px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink)}
+.f input[aria-invalid=true],td input[aria-invalid=true]{border-color:var(--brick);background:light-dark(#fbe9e5,#3a1d17)}
+.err{color:var(--brick);font-size:14px;font-weight:600;min-height:1.4em;margin:4px 0 0}
+.res .lbl{font-size:15px;color:var(--mut);font-weight:600}
+.big{font-size:clamp(64px,11vw,128px);font-weight:800;line-height:.95;letter-spacing:-.02em}
+.state{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:17px;padding:6px 12px;border-radius:999px;background:var(--bg);margin:12px 0 18px}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--mut)}
+.bar{position:relative;height:22px;background:var(--bg);border-radius:4px;overflow:visible;border:1px solid var(--rule)}
+.fill{height:100%;width:0;background:var(--ink);border-radius:3px;transition:width .5s ease}
+.mark{position:absolute;top:-6px;bottom:-6px;width:3px;background:var(--brick);left:0}
+.legend{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mut);margin-top:10px}
+.legend b{color:var(--brick)}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:22px;border-top:1px solid var(--rule);padding-top:16px}
+@media(max-width:480px){.kpis{grid-template-columns:minmax(0,1fr)}}
+.kpis div{font-size:14px;color:var(--mut)}
+.kpis strong{display:block;font-size:clamp(22px,3vw,28px);color:var(--ink);font-weight:800}
+</style>
+<main class="band"><div class="wrap grid">
+  <section class="pan" aria-labelledby="h-dias">
+    <h2 id="h-dias">Calendario del mes</h2>
+    <label class="f"><span>Días hábiles del mes</span><input id="dt" type="number" inputmode="numeric" min="1" step="1"></label>
+    <label class="f"><span>Días hábiles transcurridos</span><input id="dh" type="number" inputmode="numeric" min="0" step="1"></label>
+    <p class="err" id="errD" role="alert"></p>
+    <p style="font-size:14px;color:var(--mut);margin:0">Cuenta solo días con venta (sin domingos ni feriados). El ritmo esperado es la parte del mes que ya pasó.</p>
+  </section>
+
+  <section class="pan res" aria-live="polite">
+    <div class="lbl">Avance total del canal</div>
+    <div class="big num" id="pct">—</div>
+    <div class="state" id="state"><span class="dot" id="dot"></span><span id="stateTxt">Ingresa tus datos</span></div>
+    <div class="bar" role="img" id="barImg" aria-label="Barra de avance"><div class="fill" id="fill"></div><div class="mark" id="mark"></div></div>
+    <div class="legend"><span>Avance real</span><span><b>|</b> Ritmo esperado: <span class="num" id="esp">—</span></span></div>
+    <div class="kpis">
+      <div>Vendido / cuota<strong class="num" id="kV">—</strong></div>
+      <div>Proyección al cierre<strong class="num" id="kP">—</strong></div>
+      <div>Vender por día<strong class="num" id="kD">—</strong></div>
+    </div>
+  </section>
+</div></main>
+
+<style>
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:14px;color:var(--mut);font-weight:600;border-bottom:2px solid var(--ink);padding:8px 10px}
+td{border-bottom:1px solid var(--rule);padding:10px;vertical-align:middle}
+td.r,th.r{text-align:right}
+td input{width:100%;max-width:130px;min-height:44px;padding:6px 10px;border:1.5px solid var(--rule);border-radius:6px;background:var(--bg);color:var(--ink);text-align:right}
+tfoot td{font-weight:800;border-top:2px solid var(--ink);border-bottom:0}
+.pill{display:inline-flex;align-items:center;gap:6px;font-weight:600;white-space:nowrap}
+.note{font-size:14px;color:var(--mut);margin-top:12px}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:4px 0;padding-inline-start:9em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8.5em;margin-inline-start:-9em;color:var(--mut);font-weight:600}.stack td:empty{display:none}td input{max-width:none}tfoot tr{border-top:2px solid var(--ink)}}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap pan">
+  <h2>Avance por grupo de clientes</h2>
+  <table class="stack">
+    <thead><tr><th>Grupo</th><th class="r">Cuota (TN)</th><th class="r">Venta acum. (TN)</th><th class="r">Avance</th><th class="r">Proyección</th><th class="r">TN por día</th><th>Estado</th></tr></thead>
+    <tbody id="rows"></tbody>
+    <tfoot id="foot"></tfoot>
+  </table>
+  <p class="err" id="errG" role="alert"></p>
+  <p class="note">Proyección = venta acumulada ÷ días transcurridos × días del mes. Verde: la proyección llega a la cuota. Ámbar: llega entre 90 % y 99 %. Rojo: queda por debajo del 90 %.</p>
+</div></section>
+
+<footer class="band" style="padding-top:0"><div class="wrap note">Meta al Día · mini app creada con IA para el curso de IA Estratégica e Investigación de Mercado. Datos de ejemplo, sin información real de clientes.</div></footer>
+
 <script>
-document.getElementById('calc').onclick=function(){
- var c=parseFloat(cuota.value),v=parseFloat(venta.value),t=parseFloat(dt.value),h=parseFloat(dh.value);
- var av=v/c*100, proy=v/h*t, falta=(c-v)/(t-h);
- res.innerHTML='Avance: '+av.toFixed(1)+'%<br>Proyección al cierre: '+proy.toFixed(1)+' TN<br>Necesitas vender: '+falta.toFixed(1)+' TN por día';
-};
-</script></body></html>
+{
+const G=[{id:'broker',n:'Bróker'},{id:'codex',n:'Codex'},{id:'vip',n:'VIP'}];
+const DEMO={dt:25,dh:12,broker:[150,64],codex:[250,128],vip:[200,82]};
+const $=id=>document.getElementById(id);
+const fmt=(x,d=1)=>x.toLocaleString('es-PE',{minimumFractionDigits:d,maximumFractionDigits:d});
+const COL={ok:'var(--ok)',warn:'var(--warn)',bad:'var(--brick)',none:'var(--mut)'};
+
+$('rows').innerHTML=G.map(g=>`<tr><td data-l="Grupo"><strong>${g.n}</strong></td>
+<td class="r" data-l="Cuota (TN)"><input id="c-${g.id}" type="number" inputmode="decimal" min="0" step="0.1" aria-label="Cuota ${g.n} en TN"></td>
+<td class="r" data-l="Venta acum. (TN)"><input id="v-${g.id}" type="number" inputmode="decimal" min="0" step="0.1" aria-label="Venta acumulada ${g.n} en TN"></td>
+<td class="r num" data-l="Avance" id="a-${g.id}">—</td><td class="r num" data-l="Proyección" id="p-${g.id}">—</td>
+<td class="r num" data-l="TN por día" id="d-${g.id}">—</td><td data-l="Estado" id="s-${g.id}">—</td></tr>`).join('');
+
+const val=el=>{const s=el.value.trim();return s===''?null:Number(s)};
+const mark=(el,bad)=>el.setAttribute('aria-invalid',bad?'true':'false');
+
+function evalu(c,v,dt,dh){
+  // devuelve métricas y estado para una cuota c y venta v
+  const r={av:c>0?v/c*100:0,esp:dh/dt*100};
+  r.proy=dh>0?v/dh*dt:null;
+  const rest=dt-dh, falta=c-v;
+  if(falta<=0){r.dia=0;r.st='ok';r.txt='Cuota cumplida (+'+fmt(-falta)+' TN)';r.diaTxt='Cumplida';return r}
+  if(rest===0){r.dia=null;r.st='bad';r.txt='Mes cerrado: faltaron '+fmt(falta)+' TN';r.diaTxt='Mes cerrado';return r}
+  r.dia=falta/rest;r.diaTxt=fmt(r.dia)+' TN';
+  if(r.proy===null){r.st='none';r.txt='Aún sin días de venta';return r}
+  const k=r.proy/c;
+  if(k>=1){r.st='ok';r.txt='En meta'}else if(k>=.9){r.st='warn';r.txt='En riesgo'}else{r.st='bad';r.txt='Atrasado'}
+  return r;
+}
+const pill=r=>`<span class="pill"><span class="dot" style="background:${COL[r.st]}"></span>${r.txt}</span>`;
+
+function reset(){
+  $('pct').textContent='—';$('esp').textContent='—';$('kV').textContent='—';$('kP').textContent='—';$('kD').textContent='—';
+  $('fill').style.width='0';$('mark').style.left='0';$('dot').style.background=COL.none;$('stateTxt').textContent='Ingresa tus datos';
+  $('foot').innerHTML='';
+}
+
+function calc(){
+  save();
+  const dtEl=$('dt'),dhEl=$('dh'),dt=val(dtEl),dh=val(dhEl);
+  let eD='';
+  mark(dtEl,false);mark(dhEl,false);
+  if(dt===null||dh===null)eD='Completa los dos campos de días.';
+  else if(!Number.isInteger(dt)||dt<1||dt>31){eD='Los días hábiles del mes deben ser un número entero entre 1 y 31.';mark(dtEl,true)}
+  else if(!Number.isInteger(dh)||dh<0){eD='Los días transcurridos deben ser un número entero desde 0.';mark(dhEl,true)}
+  else if(dh>dt){eD='Los días transcurridos no pueden ser más que los días del mes.';mark(dhEl,true)}
+  $('errD').textContent=eD;
+
+  let eG='',tc=0,tv=0,filled=0;
+  const data=G.map(g=>{
+    const cE=$('c-'+g.id),vE=$('v-'+g.id),c=val(cE),v=val(vE);
+    mark(cE,false);mark(vE,false);
+    if(c===null&&v===null)return null;
+    if(c===null||c<=0){mark(cE,true);eG='Cada grupo con venta necesita una cuota mayor a 0.';return null}
+    if(v===null||v<0){mark(vE,true);eG='La venta acumulada no puede estar vacía ni ser negativa.';return null}
+    filled++;tc+=c;tv+=v;return{g,c,v};
+  });
+  $('errG').textContent=eG;
+  G.forEach(g=>['a','p','d','s'].forEach(k=>$(k+'-'+g.id).textContent='—'));
+  if(eD||eG||dt===null||!filled){reset();if(eD||eG)$('stateTxt').textContent='Corrige los datos marcados';else if(dt!==null)$('stateTxt').textContent='Ingresa al menos un grupo';return}
+
+  data.forEach(x=>{if(!x)return;const r=evalu(x.c,x.v,dt,dh),id=x.g.id;
+    $('a-'+id).textContent=fmt(r.av)+' %';$('p-'+id).textContent=r.proy===null?'—':fmt(r.proy)+' TN';
+    $('d-'+id).textContent=r.diaTxt||'—';$('s-'+id).innerHTML=pill(r)});
+
+  const T=evalu(tc,tv,dt,dh);
+  $('foot').innerHTML=`<tr><td data-l="Grupo">Total</td><td class="r num" data-l="Cuota (TN)">${fmt(tc)}</td><td class="r num" data-l="Venta acum. (TN)">${fmt(tv)}</td><td class="r num" data-l="Avance">${fmt(T.av)} %</td><td class="r num" data-l="Proyección">${T.proy===null?'—':fmt(T.proy)+' TN'}</td><td class="r num" data-l="TN por día">${T.diaTxt||'—'}</td><td data-l="Estado">${pill(T)}</td></tr>`;
+  $('pct').textContent=fmt(T.av)+' %';
+  $('esp').textContent=fmt(T.esp)+' %';
+  $('fill').style.width=Math.min(T.av,100)+'%';$('fill').style.background=COL[T.st==='none'?'none':T.st];
+  $('mark').style.left='calc('+Math.min(T.esp,100)+'% - 1px)';
+  $('barImg').setAttribute('aria-label','Avance '+fmt(T.av)+' %, ritmo esperado '+fmt(T.esp)+' %');
+  $('dot').style.background=COL[T.st];$('stateTxt').textContent=T.txt;
+  $('kV').textContent=fmt(tv,0)+' / '+fmt(tc,0)+' TN';
+  $('kP').textContent=T.proy===null?'—':fmt(T.proy)+' TN';
+  $('kD').textContent=T.diaTxt;
+}
+
+const ids=['dt','dh',...G.flatMap(g=>['c-'+g.id,'v-'+g.id])];
+function save(){try{localStorage.setItem('metaAlDia',JSON.stringify(ids.map(i=>$(i).value)))}catch(e){}}
+function load(){try{const a=JSON.parse(localStorage.getItem('metaAlDia')||'null');if(Array.isArray(a)){ids.forEach((i,k)=>$(i).value=a[k]??'');return true}}catch(e){}return false}
+function demo(){$('dt').value=DEMO.dt;$('dh').value=DEMO.dh;G.forEach(g=>{$('c-'+g.id).value=DEMO[g.id][0];$('v-'+g.id).value=DEMO[g.id][1]});calc()}
+
+ids.forEach(i=>$(i).addEventListener('input',calc));
+$('demo').addEventListener('click',demo);
+$('clear').addEventListener('click',()=>{ids.forEach(i=>$(i).value='');calc();$('dt').focus()});
+if(load()&&ids.some(i=>$(i).value!==''))calc();else demo();
+}
+</script>
+</body>
+</html>
